@@ -52,18 +52,19 @@ Every port is configurable through `.env`.
 
 ## Accounts
 
-The seed creates one account per role. They all share the password in
-`FAAPS_ADMIN_PASSWORD`, which the installer generates randomly on the first run
-and prints when it finishes.
+The seed creates exactly one account: the Admin.
 
 | Role | Email | Password |
 | --- | --- | --- |
 | Admin | `admin@fpt.edu.vn` (the alias `admin` also works) | `FAAPS_ADMIN_PASSWORD` |
-| Advisor | `advisor@fpt.edu.vn` | `FAAPS_ADMIN_PASSWORD` |
-| Student | `student@fpt.edu.vn` | `FAAPS_ADMIN_PASSWORD` |
 
-The installer also writes the matching BCrypt hash into the seed SQL, so the
-seeded accounts really do use that password.
+The password in `FAAPS_ADMIN_PASSWORD` is generated randomly by the installer on
+the first run and printed when it finishes. The installer also writes the
+matching BCrypt hash into the seed SQL, so the account really does use it.
+
+There are no demo advisors, students or sample courses. Advisors and students
+are created through the app, and the Admin imports the real course catalogue
+from FLM through **Admin > Courses > Import**.
 
 Google sign-in for Students and Advisors needs `GOOGLE_CLIENT_ID` and
 `GOOGLE_CLIENT_SECRET` in `.env`, plus a redirect URI registered with Google of

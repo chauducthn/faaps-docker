@@ -38,6 +38,8 @@ services:
       - ./faaps-be/sql/faaps_schema_mysql84.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
       - ./faaps-be/sql/faaps_local_seed.sql:/docker-entrypoint-initdb.d/02-local-seed.sql:ro
       - ./03-local-admin-and-defaults.sql:/docker-entrypoint-initdb.d/03-local-admin-and-defaults.sql:ro
+      # Default FLM course categories (PREP, GEN, FOUND, OJT, CAP).
+      - ./faaps-be/sql/2026-11-28_seed_default_course_categories.sql:/docker-entrypoint-initdb.d/04-seed-default-course-categories.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p$$MYSQL_ROOT_PASSWORD --silent"]
       interval: 5s
