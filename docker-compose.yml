@@ -1,20 +1,26 @@
-# FAAPS — single-folder Docker Compose stack.
+# FAAPS — Docker Compose stack.
 #
-# The installer clones four repositories side by side:
+# This file sits at the root of the project folder, next to the four cloned
+# repositories:
 #
 #   faaps/
-#   ├── faaps-be/      Spring Boot backend
-#   ├── faaps-fe/      React frontend
-#   ├── faaps-doc/     documentation
-#   ├── faaps-ext/     browser extensions
-#   └── docker/        this file and the Dockerfiles
+#   ├── docker-compose.yml   this file
+#   ├── .env                 the environment
+#   ├── faaps-be/            Spring Boot backend
+#   ├── faaps-fe/            React frontend
+#   ├── faaps-doc/           documentation
+#   └── faaps-ext/           browser extensions
 #
-# so the build contexts are ../faaps-be and ../faaps-fe.
+# Start everything with:
+#
+#   docker compose up -d --build
+#
+# The build context is this folder, so the Dockerfiles can reach both source
+# trees.
 
 services:
   mysql:
     image: mysql:8.4
-    container_name: faaps-mysql
     restart: unless-stopped
     command:
       - --character-set-server=utf8mb4
@@ -29,8 +35,8 @@ services:
     volumes:
       - faaps_mysql_data:/var/lib/mysql
       # Schema first, then the local seed, then the admin/default accounts.
-      - ../faaps-be/sql/faaps_schema_mysql84.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
-      - ../faaps-be/sql/faaps_local_seed.sql:/docker-entrypoint-initdb.d/02-local-seed.sql:ro
+      - ./faaps-be/sql/faaps_schema_mysql84.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+      - ./faaps-be/sql/faaps_local_seed.sql:/docker-entrypoint-initdb.d/02-local-seed.sql:ro
       - ./03-local-admin-and-defaults.sql:/docker-entrypoint-initdb.d/03-local-admin-and-defaults.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p$$MYSQL_ROOT_PASSWORD --silent"]
@@ -41,7 +47,6 @@ services:
 
   mailpit:
     image: axllent/mailpit:latest
-    container_name: faaps-mailpit
     restart: unless-stopped
     ports:
       - "${MAILPIT_HTTP_PORT:-8025}:8025"
@@ -49,10 +54,9 @@ services:
 
   backend:
     build:
-      context: ..
-      dockerfile: docker/Dockerfile.backend
+      context: .
+      dockerfile: Dockerfile.backend
     image: faaps-backend:local
-    container_name: faaps-backend
     restart: unless-stopped
     environment:
       DB_URL: jdbc:mysql://mysql:3306/faaps?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=Asia/Ho_Chi_Minh&characterEncoding=UTF-8
@@ -68,13 +72,18 @@ services:
       MAIL_SMTP_AUTH: ${MAIL_SMTP_AUTH:-false}
       MAIL_SMTP_STARTTLS: ${MAIL_SMTP_STARTTLS:-false}
       FAAPS_GEMINI_API_KEY: ${FAAPS_GEMINI_API_KEY:-}
-      SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
-      SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+    # The Google OAuth variables are optional and are only passed when they are
+    # actually configured: Spring validates the client registration at startup
+    # and refuses to start when the client id is present but empty.
+    env_file:
+      - path: ./.env.oauth
+        required: false
     ports:
       - "${BACKEND_PORT:-8081}:8080"
     volumes:
-      - ../faaps-be:/app
-      - faaps_backend_target:/app/target
+      # The sources are mounted for convenience, but not over /app: that path
+      # holds app.jar from the image, and a mount there would hide it.
+      - ./faaps-be:/workspace
       - faaps_maven_cache:/root/.m2
     depends_on:
       mysql:
@@ -88,10 +97,9 @@ services:
 
   frontend:
     build:
-      context: ..
-      dockerfile: docker/Dockerfile.frontend
+      context: .
+      dockerfile: Dockerfile.frontend
     image: faaps-frontend:local
-    container_name: faaps-frontend
     restart: unless-stopped
     working_dir: /app
     command: sh -c "[ -d node_modules/.bin ] || npm install --legacy-peer-deps; exec npm run dev -- --host 0.0.0.0 --port 5173"
@@ -102,7 +110,7 @@ services:
     ports:
       - "${FRONTEND_PORT:-5174}:5173"
     volumes:
-      - ../faaps-fe:/app
+      - ./faaps-fe:/app
       - faaps_frontend_node_modules:/app/node_modules
     depends_on:
       backend:
@@ -110,10 +118,9 @@ services:
 
   nginx:
     build:
-      context: ..
-      dockerfile: docker/Dockerfile.nginx
+      context: .
+      dockerfile: Dockerfile.nginx
     image: faaps-nginx:local
-    container_name: faaps-nginx
     restart: unless-stopped
     ports:
       - "${NGINX_PORT:-8080}:80"

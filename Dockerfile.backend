@@ -1,7 +1,7 @@
 # Backend image: build the Spring Boot jar, then run it on a JRE.
 #
-# Build context is the project root (the parent of docker/), so that
-# faaps-be/ and faaps-fe/ are both reachable.
+# The build context is the project root, so faaps-be/ and faaps-fe/ are both
+# reachable from here.
 
 FROM maven:3.9.9-eclipse-temurin-21 AS build
 WORKDIR /build

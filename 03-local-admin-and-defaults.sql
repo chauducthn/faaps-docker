@@ -60,11 +60,14 @@ FROM roles r
 WHERE r.code = 'ADVISOR'
   AND NOT EXISTS (SELECT 1 FROM users WHERE email = 'advisor@fpt.edu.vn');
 
+-- The seed already gives ADV001 to hantt@fpt.edu.vn, so the demo advisor uses
+-- a code of its own. A duplicate advisor_code aborts the whole init script.
 INSERT INTO advisors (user_id, advisor_code, specialization, max_advisees, status, assignment_start_date)
-SELECT u.id, 'ADV001', 'Software Engineering & Academic Advising', 40, 'ACTIVE', '2024-09-01'
+SELECT u.id, 'ADV000', 'Software Engineering & Academic Advising', 40, 'ACTIVE', '2024-09-01'
 FROM users u
 WHERE u.email = 'advisor@fpt.edu.vn'
-  AND NOT EXISTS (SELECT 1 FROM advisors a WHERE a.user_id = u.id);
+  AND NOT EXISTS (SELECT 1 FROM advisors a WHERE a.user_id = u.id)
+  AND NOT EXISTS (SELECT 1 FROM advisors a WHERE a.advisor_code = 'ADV000');
 
 -- Enrich existing seeded advisors
 UPDATE advisors a

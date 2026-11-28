@@ -1,5 +1,7 @@
 # Local environment
 .env
+.env.secrets
+.env.oauth
 
 # OS noise
 .DS_Store

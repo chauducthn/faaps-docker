@@ -1,34 +1,43 @@
 # FAAPS Docker
 
-One command pulls all four FAAPS repositories into a single folder and runs the
-whole stack in Docker.
+Two commands and the whole FAAPS stack runs in Docker.
+
+**1. Fetch everything:**
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/chauducthn/faaps-docker/main/install.sh | bash
 ```
 
-The installer clones the repositories, writes a ready-to-use `.env`, and starts
-the stack. You end up with one folder that contains everything:
+**2. Start it:**
+
+```bash
+cd faaps && docker compose up -d --build
+```
+
+That is the whole flow. The installer clones the five FAAPS repositories into a
+single `faaps` folder, writes the environment, and the second command builds the
+images and starts the stack.
+
+## What you get
 
 ```
 faaps/
-├── faaps-be/      Spring Boot backend
-├── faaps-fe/      React frontend
-├── faaps-doc/     documentation
-├── faaps-ext/     browser extensions
-├── docker/        compose file and Dockerfiles
-└── .env           generated environment
+├── docker-compose.yml             the stack
+├── .env                          the environment
+├── .env.secrets                  the Admin password hash
+├── Dockerfile.backend
+├── Dockerfile.frontend
+├── Dockerfile.nginx
+├── nginx.conf
+├── 03-local-admin-and-defaults.sql
+├── faaps-be/                     Spring Boot backend
+├── faaps-fe/                     React frontend
+├── faaps-doc/                    documentation
+├── faaps-ext/                    browser extensions
+└── faaps-docker/                 this repository
 ```
 
-## Requirements
-
-- Docker with Compose v2 (`docker compose version`)
-- Git
-- macOS or Linux; WSL2 works on Windows
-
-The installer checks both and stops with a clear message if something is missing.
-
-## What comes up
+## Services
 
 | Service | URL | Notes |
 | --- | --- | --- |
@@ -43,9 +52,9 @@ Every port is configurable through `.env`.
 
 ## Accounts
 
-The seed creates one account per role. All of them share the password in
+The seed creates one account per role. They all share the password in
 `FAAPS_ADMIN_PASSWORD`, which the installer generates randomly on the first run
-and writes into `.env`.
+and prints when it finishes.
 
 | Role | Email | Password |
 | --- | --- | --- |
@@ -53,14 +62,23 @@ and writes into `.env`.
 | Advisor | `advisor@fpt.edu.vn` | `FAAPS_ADMIN_PASSWORD` |
 | Student | `student@fpt.edu.vn` | `FAAPS_ADMIN_PASSWORD` |
 
-The installer prints the generated password when it finishes, and the hash that
-matches it is written into the seed SQL, so the accounts really do use it.
+The installer also writes the matching BCrypt hash into the seed SQL, so the
+seeded accounts really do use that password.
 
 Google sign-in for Students and Advisors needs `GOOGLE_CLIENT_ID` and
 `GOOGLE_CLIENT_SECRET` in `.env`, plus a redirect URI registered with Google of
-`http://localhost:8081/login/oauth2/code/google`.
+`http://localhost:8081/login/oauth2/code/google`. Without them the backend
+starts with Google sign-in disabled.
 
-## Options
+## Requirements
+
+- Docker with Compose v2 (`docker compose version`)
+- Git
+- macOS or Linux; WSL2 works on Windows
+
+The installer checks both and stops with a clear message if something is missing.
+
+## Installer options
 
 Flags go after `--`:
 
@@ -72,17 +90,18 @@ curl -fsSL https://raw.githubusercontent.com/chauducthn/faaps-docker/main/instal
 | --- | --- |
 | `--dir <path>` | Where to create the project (default: `./faaps`) |
 | `--branch <name>` | Branch to check out in every repository (default: `main`) |
-| `--no-start` | Clone and configure, but do not start the stack |
+| `--no-env` | Do not generate a random Admin password |
 | `--no-pull` | Skip pulling the base images |
 | `--force` | Replace an existing target folder |
 
+Re-running the installer keeps the existing `.env`, so the Admin password does
+not change. MySQL seeds the accounts only when its volume is created, so
+rotating that password would lock the Admin out.
+
 ## Managing the stack
 
-Compose runs from the `docker/` folder, because that is where the relative
-paths to the sibling repositories resolve.
-
 ```bash
-cd faaps/docker
+cd faaps
 docker compose ps              # status
 docker compose logs -f backend # follow the backend log
 docker compose up -d --build   # rebuild after a code change
@@ -94,9 +113,13 @@ The backend and frontend sources are bind-mounted into their containers, so a
 local edit is picked up without a rebuild. Only a dependency change needs
 `docker compose up -d --build`.
 
+Container names are prefixed with the project name, so several installs can run
+side by side. The published ports are the thing to watch: two stacks on one
+machine need different ports in `.env`.
+
 ## Configuration
 
-Everything is driven from `.env` in the project folder:
+Everything is driven from `.env`:
 
 | Key | Purpose |
 | --- | --- |
@@ -104,23 +127,26 @@ Everything is driven from `.env` in the project folder:
 | `MAILPIT_HTTP_PORT`, `MAILPIT_SMTP_PORT` | Mailpit ports |
 | `MYSQL_ROOT_PASSWORD`, `DB_PASSWORD` | Database credentials |
 | `FAAPS_FRONTEND_URL` | Frontend URL used for the post-login redirect |
-| `FAAPS_ADMIN_PASSWORD`, `FAAPS_ADMIN_HASH` | Seeded Admin password and its BCrypt hash |
+| `FAAPS_ADMIN_PASSWORD` | Password of the seeded accounts |
 | `FAAPS_MAIL_ENABLED`, `MAIL_*` | Mail delivery; off by default because Mailpit catches it |
 | `FAAPS_GEMINI_API_KEY` | Optional AI key |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Optional Google OAuth |
+
+The BCrypt hash of the Admin password lives in `.env.secrets`, not `.env`,
+because Compose would try to interpolate the `$` signs in a hash.
 
 ## Files
 
 | File | Purpose |
 | --- | --- |
 | `install.sh` | The installer; the entry point of the one-line command |
-| `docker/docker-compose.yml` | The stack: MySQL, Mailpit, backend, frontend, Nginx |
-| `docker/Dockerfile.backend` | Builds the Spring Boot jar |
-| `docker/Dockerfile.frontend` | Node image that runs the Vite dev server |
-| `docker/Dockerfile.nginx` | Builds the frontend and serves it through Nginx |
-| `docker/nginx.conf` | Nginx routing and the API proxy |
-| `docker/env.example` | The `.env` template |
-| `docker/03-local-admin-and-defaults.sql` | Seeds the Admin, Advisor and Student accounts |
+| `docker-compose.yml` | The stack: MySQL, Mailpit, backend, frontend, Nginx |
+| `Dockerfile.backend` | Builds the Spring Boot jar |
+| `Dockerfile.frontend` | Node image that runs the Vite dev server |
+| `Dockerfile.nginx` | Builds the frontend and serves it through Nginx |
+| `nginx.conf` | Nginx routing and the API proxy |
+| `env.example` | The `.env` template |
+| `03-local-admin-and-defaults.sql` | Seeds the Admin, Advisor and Student accounts |
 
 The MySQL init directory loads three files in order: the schema from
 `faaps-be/sql/`, the local seed, then the accounts above.
