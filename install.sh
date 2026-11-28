@@ -17,6 +17,9 @@
 
 set -euo pipefail
 
+# Where this script lives, so it can find the Docker assets next to it.
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" 2>/dev/null && pwd || echo "$PWD")"
+
 GITHUB_USER="${FAAPS_GITHUB_USER:-chauducthn}"
 REPO_DOC="faaps-doc"
 REPO_EXT="faaps-ext"
@@ -34,7 +37,8 @@ warn() { printf '\033[1;33m[faaps]\033[0m %s\n' "$*" >&2; }
 die()  { printf '\033[1;31m[faaps]\033[0m %s\n' "$*" >&2; exit 1; }
 
 usage() {
-  sed -n '2,20p' "$0" | sed 's/^# \{0,1\}//'
+  # Print the header comment block of this script, without the leading '# '.
+  sed -n '2,/^$/p' "$0" | sed 's/^#\{1,\} \{0,1\}//'
   exit 0
 }
 
@@ -142,26 +146,40 @@ clone "$REPO_EXT"
 clone "$REPO_BE"
 clone "$REPO_FE"
 
-# The Docker assets live in this repository; copy them into the project folder
-# so the whole stack is self-contained in one place.
+# The Docker assets live in this repository. When the script runs from a clone,
+# copy them next to the other repositories; when it is piped from curl, the
+# folder does not exist yet, so download the files instead.
 log "Copying Docker assets..."
-cp -R "$TARGET_DIR/../faaps-docker/docker" "$TARGET_DIR/docker" 2>/dev/null || true
+mkdir -p "$TARGET_DIR/docker"
+
+if [ -d "$SCRIPT_DIR/docker" ]; then
+  cp -R "$SCRIPT_DIR/docker/." "$TARGET_DIR/docker/"
+fi
 
 # When the script is piped from curl, the assets were fetched next to the
 # script; fall back to downloading them.
-if [ ! -d "$TARGET_DIR/docker" ] || [ ! -f "$TARGET_DIR/docker/docker-compose.yml" ]; then
+if [ ! -f "$TARGET_DIR/docker/docker-compose.yml" ]; then
   log "Fetching Docker assets from GitHub..."
+  mkdir -p "$TARGET_DIR/docker"
   curl -fsSL "https://raw.githubusercontent.com/${GITHUB_USER}/faaps-docker/main/docker/docker-compose.yml" \
     -o "$TARGET_DIR/docker/docker-compose.yml" || die "Could not download docker-compose.yml"
   curl -fsSL "https://raw.githubusercontent.com/${GITHUB_USER}/faaps-docker/main/docker/Dockerfile.backend" \
     -o "$TARGET_DIR/docker/Dockerfile.backend" || true
   curl -fsSL "https://raw.githubusercontent.com/${GITHUB_USER}/faaps-docker/main/docker/Dockerfile.frontend" \
     -o "$TARGET_DIR/docker/Dockerfile.frontend" || true
+  curl -fsSL "https://raw.githubusercontent.com/${GITHUB_USER}/faaps-docker/main/docker/Dockerfile.nginx" \
+    -o "$TARGET_DIR/docker/Dockerfile.nginx" || true
   curl -fsSL "https://raw.githubusercontent.com/${GITHUB_USER}/faaps-docker/main/docker/nginx.conf" \
     -o "$TARGET_DIR/docker/nginx.conf" || true
+  curl -fsSL "https://raw.githubusercontent.com/${GITHUB_USER}/faaps-docker/main/docker/03-local-admin-and-defaults.sql" \
+    -o "$TARGET_DIR/docker/03-local-admin-and-defaults.sql" || true
   curl -fsSL "https://raw.githubusercontent.com/${GITHUB_USER}/faaps-docker/main/docker/env.example" \
-    -o "$TARGET_DIR/.env.example" || true
+    -o "$TARGET_DIR/docker/env.example" || true
 fi
+
+# The env template sits next to the compose file; the project root needs its
+# own copy so the .env ends up one level above docker/.
+[ -f "$TARGET_DIR/docker/env.example" ] && cp "$TARGET_DIR/docker/env.example" "$TARGET_DIR/.env.example"
 
 # --- environment -------------------------------------------------------------
 
@@ -201,7 +219,9 @@ fi
 
 # --- start ------------------------------------------------------------------
 
-cd "$TARGET_DIR"
+# The compose file lives in docker/ and its relative paths (../faaps-be, ../faaps-fe)
+# are resolved from there, so every compose call runs inside that folder.
+cd "$TARGET_DIR/docker"
 
 if [ "$DO_PULL" -eq 1 ]; then
   log "Pulling base images..."
@@ -217,11 +237,12 @@ if [ "$DO_START" -eq 1 ]; then
   printf '  Backend   -> http://localhost:8081\n'
   printf '  API docs  -> http://localhost:8081/swagger-ui.html\n'
   printf '  Mailpit   -> http://localhost:8025\n'
+  printf '  Nginx     -> http://localhost:8080\n'
   printf '\n'
   printf '  Admin login: admin@fpt.edu.vn / %s\n' "${ADMIN_PASSWORD:-<see .env>}"
-  printf '  Stop with:  cd %s && docker compose down\n' "$TARGET_DIR"
+  printf '  Stop with:  cd %s/docker && docker compose down\n' "$TARGET_DIR"
 else
-  log "Setup complete. Start it with: cd $TARGET_DIR && docker compose up -d --build"
+  log "Setup complete. Start it with: cd $TARGET_DIR/docker && docker compose up -d --build"
 fi
 
 printf '\n'

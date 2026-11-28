@@ -1,0 +1,9 @@
+# Local environment
+.env
+
+# OS noise
+.DS_Store
+
+# Editors
+.idea/
+.vscode/
