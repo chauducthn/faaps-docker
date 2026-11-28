@@ -1,0 +1,21 @@
+# Backend image: build the Spring Boot jar, then run it on a JRE.
+#
+# Build context is the project root (the parent of docker/), so that
+# faaps-be/ and faaps-fe/ are both reachable.
+
+FROM maven:3.9.9-eclipse-temurin-21 AS build
+WORKDIR /build
+
+COPY faaps-be/pom.xml ./pom.xml
+# Resolve dependencies first so a source-only change reuses the cached layer.
+RUN mvn -B dependency:go-offline
+
+COPY faaps-be/src ./src
+RUN mvn -B clean package -DskipTests
+
+FROM eclipse-temurin:21-jre
+WORKDIR /app
+COPY --from=build /build/target/faaps-api-*.jar app.jar
+EXPOSE 8080
+ENV JAVA_OPTS="-Xms128m -Xmx384m"
+ENTRYPOINT ["sh", "-c", "exec java $JAVA_OPTS -jar app.jar"]
