@@ -40,6 +40,8 @@ services:
       - ./03-local-admin-and-defaults.sql:/docker-entrypoint-initdb.d/03-local-admin-and-defaults.sql:ro
       # Default FLM course categories (PREP, GEN, FOUND, OJT, CAP).
       - ./faaps-be/sql/2026-11-28_seed_default_course_categories.sql:/docker-entrypoint-initdb.d/04-seed-default-course-categories.sql:ro
+      # Majors are unique on (code, name), not on code alone.
+      - ./faaps-be/sql/2026-11-26_majors_unique_code_name.sql:/docker-entrypoint-initdb.d/05-majors-unique-code-name.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p$$MYSQL_ROOT_PASSWORD --silent"]
       interval: 5s
