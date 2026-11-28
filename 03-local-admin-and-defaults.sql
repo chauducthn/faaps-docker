@@ -7,7 +7,7 @@ SELECT UUID(), 'FA2026', 'Fall 2026', '2026-09-01', '2026-12-25', TRUE
 WHERE NOT EXISTS (SELECT 1 FROM semesters WHERE is_current = TRUE OR code = 'FA2026');
 
 INSERT INTO ai_configurations (id, name, provider, model_name, purpose, temperature, max_tokens, system_prompt, is_active)
-SELECT UUID(), 'Default Academic Advisor', 'GEMINI', 'gemini-1.5-pro', 'CHAT', 0.70, 2048,
+SELECT UUID(), 'Default Academic Advisor', 'GEMINI', 'gemini-3-flash-preview', 'CHAT', 0.70, 2048,
        'You are an academic advisor assistant for FPT University students.', TRUE
 WHERE NOT EXISTS (SELECT 1 FROM ai_configurations WHERE is_active = TRUE);
 
