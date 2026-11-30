@@ -56,6 +56,15 @@ services:
       - "${MAILPIT_HTTP_PORT:-8025}:8025"
       - "${MAILPIT_SMTP_PORT:-1025}:1025"
 
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
   backend:
     build:
       context: .
@@ -63,7 +72,7 @@ services:
     image: faaps-backend:local
     restart: unless-stopped
     environment:
-      DB_URL: jdbc:mysql://mysql:3306/faaps?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=Asia/Ho_Chi_Minh&characterEncoding=UTF-8
+      DB_URL: jdbc:mysql://mysql:3306/faaps?useSSL=false&allowPublicKeyRetrieval=true&connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true&characterEncoding=UTF-8
       DB_USERNAME: faaps
       DB_PASSWORD: ${DB_PASSWORD:-faaps_dev_password}
       FAAPS_FRONTEND_URL: ${FAAPS_FRONTEND_URL:-http://localhost:5174}
@@ -76,6 +85,8 @@ services:
       MAIL_SMTP_AUTH: ${MAIL_SMTP_AUTH:-false}
       MAIL_SMTP_STARTTLS: ${MAIL_SMTP_STARTTLS:-false}
       FAAPS_GEMINI_API_KEY: ${FAAPS_GEMINI_API_KEY:-}
+      REDIS_HOST: redis
+      TZ: Asia/Ho_Chi_Minh
     # The Google OAuth variables are optional and are only passed when they are
     # actually configured: Spring validates the client registration at startup
     # and refuses to start when the client id is present but empty.
@@ -91,6 +102,8 @@ services:
       - faaps_maven_cache:/root/.m2
     depends_on:
       mysql:
+        condition: service_healthy
+      redis:
         condition: service_healthy
     healthcheck:
       test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8080/api/health >/dev/null || exit 1"]

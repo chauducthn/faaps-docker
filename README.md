@@ -67,9 +67,24 @@ are created through the app, and the Admin imports the real course catalogue
 from FLM through **Admin > Courses > Import**.
 
 Google sign-in for Students and Advisors needs `GOOGLE_CLIENT_ID` and
-`GOOGLE_CLIENT_SECRET` in `.env`, plus a redirect URI registered with Google of
+`GOOGLE_CLIENT_SECRET` in the optional project-root `.env.oauth` file, plus a redirect URI registered with Google of
 `http://localhost:8081/login/oauth2/code/google`. Without them the backend
 starts with Google sign-in disabled.
+
+Google Meet creation for appointments additionally needs the Google Calendar API enabled
+on that Cloud project. Add `http://localhost:8080/api/advisor/google-calendar/callback`
+to the OAuth client's redirect URIs and the `openid`, `email`, and
+`https://www.googleapis.com/auth/calendar.events` scopes to its consent screen.
+The basic email scope displays the connected Google account in the app.
+If the app is in Testing, add advisor accounts as test users.
+Put `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, and `FAAPS_TOKEN_ENC_KEY` in the optional
+project-root `.env.oauth` file; Compose passes that file to the backend container.
+The Compose stack includes Redis for the short-lived OAuth state used during Calendar connection.
+Compose runs the backend in Vietnam time and sets its MySQL sessions to UTC through Connector/J,
+so appointment times, reminders, and Calendar events agree.
+`FAAPS_TOKEN_ENC_KEY` must be a base64-encoded random 32-byte key, for example generated
+with `openssl rand -base64 32`. Preserve this key across deployments so existing
+Calendar connections remain decryptable. Without it, advisors can still paste Meet links.
 
 ## Requirements
 
@@ -132,6 +147,7 @@ Everything is driven from `.env`:
 | `FAAPS_MAIL_ENABLED`, `MAIL_*` | Mail delivery; off by default because Mailpit catches it |
 | `FAAPS_GEMINI_API_KEY` | Optional AI key |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Optional Google OAuth |
+| `FAAPS_TOKEN_ENC_KEY` | Optional 32-byte base64 key for Calendar refresh tokens (in `.env.oauth`) |
 
 The BCrypt hash of the Admin password lives in `.env.secrets`, not `.env`,
 because Compose would try to interpolate the `$` signs in a hash.
