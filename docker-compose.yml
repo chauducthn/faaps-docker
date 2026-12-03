@@ -72,7 +72,7 @@ services:
     image: faaps-backend:local
     restart: unless-stopped
     environment:
-      DB_URL: jdbc:mysql://mysql:3306/faaps?useSSL=false&allowPublicKeyRetrieval=true&connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true&characterEncoding=UTF-8
+      DB_URL: jdbc:mysql://mysql:3306/faaps?useSSL=false&allowPublicKeyRetrieval=true&connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true&characterEncoding=UTF-8&rewriteBatchedStatements=true
       DB_USERNAME: faaps
       DB_PASSWORD: ${DB_PASSWORD:-faaps_dev_password}
       FAAPS_FRONTEND_URL: ${FAAPS_FRONTEND_URL:-http://localhost:5174}
